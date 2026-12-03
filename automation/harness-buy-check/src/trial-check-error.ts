@@ -1,5 +1,7 @@
 /** Fixed diagnostic messages that may be written to protected task logs. */
 type TrialCheckReason =
+  | 'watcher receipt absent'
+  | 'no S2 candidate observed within ten minutes'
   | 'watcher task discovery became stale'
   | 'watcher observed an unexpected task definition'
   | 'watch verdict stale'

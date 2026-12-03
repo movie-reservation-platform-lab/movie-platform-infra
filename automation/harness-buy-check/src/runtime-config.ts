@@ -2,6 +2,8 @@ import { isDigestImageReference } from '@movie-platform/experiment-sandbox';
 import { exactKeys, object, string } from './json';
 
 export interface RuntimeConfig {
+  /** CodePipeline execution owning this watcher receipt. */
+  watchAttemptId?: string;
   experimentId: string;
   region: string;
   cluster: string;
