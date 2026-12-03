@@ -21,7 +21,8 @@ import { TrialCheckError } from './trial-check-error';
  * @returns case-scoped AWS operations; constructing the adapter performs no I/O
  */
 export function createTaskAws(config: RuntimeConfig, caseId: CaseId, ports: RuntimePorts) {
-  const key = { experimentId: { S: `${config.experimentId}#${caseId}#watch` } };
+  const owner = config.watchAttemptId ?? config.experimentId;
+  const key = { experimentId: { S: `${owner}#${caseId}#watch` } };
 
   const history = new DeploymentHistory();
 
@@ -149,6 +150,10 @@ export function createTaskAws(config: RuntimeConfig, caseId: CaseId, ports: Runt
       Key: key,
       ConsistentRead: true,
     });
+
+    if (config.watchAttemptId && response.Item === undefined) {
+      throw new TrialCheckError('watcher receipt absent');
+    }
 
     return object(response.Item, 'watcher observation');
   }

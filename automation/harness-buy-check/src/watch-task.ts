@@ -68,6 +68,10 @@ export async function runWatchTask(
     if (terminal) {
       stopped = true;
     } else if (observations.watchingBaseline) {
+      if (config.watchAttemptId && ports.now() - now >= 10 * MINUTE_MS) {
+        throw new TrialCheckError('no S2 candidate observed within ten minutes');
+      }
+
       observations.setAlarmReadiness(await alarmsAreOk(aws));
     }
   }

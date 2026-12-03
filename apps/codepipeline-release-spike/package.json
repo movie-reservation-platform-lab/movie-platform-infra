@@ -1,0 +1,21 @@
+{
+  "name": "@movie-platform/codepipeline-release-spike",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline S2 workload release experiment",
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "test": "jest --config jest.config.cjs --runInBand",
+    "cdk": "cdk --app \"npx ts-node --project tsconfig.json bin/s2.ts\"",
+    "synth": "npm run cdk -- synth --no-lookups -c fixture=true --output ../../cdk.out/s2",
+    "prepare:worker": "npm run build -w @movie-platform/experiment-sandbox && npm run bundle:s2 -w @movie-platform/harness-buy-check",
+    "pretest": "npm run prepare:worker",
+    "precdk": "npm run prepare:worker"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.273.0",
+    "constructs": "^10.5.1"
+  }
+}

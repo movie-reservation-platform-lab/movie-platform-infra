@@ -1,3 +1,4 @@
+import { isTransientError, isThrottlingError } from '@smithy/core/retry';
 import {
   ECSClient,
   DescribeServicesCommand,
@@ -49,9 +50,16 @@ export type TaskCall = (...request: TaskRequest) => Promise<Record<string, unkno
 
 /** Identifies a failed task operation without exposing SDK error payloads or request data. */
 export class TaskCommandError extends Error {
-  constructor(readonly operation: TaskRequest[1]) {
+  constructor(
+    readonly operation: TaskRequest[1],
+    readonly transient = false,
+  ) {
     super(`AWS ${operation} failed`);
   }
+}
+
+function isProviderError(value: unknown): value is Error & { cause?: Error } {
+  return value instanceof Error && (value.cause === undefined || value.cause instanceof Error);
 }
 
 /** Reuses the task's credential chain and HTTP connections across discovery and heartbeats. */
@@ -97,8 +105,12 @@ export function createTaskTransport(region: string) {
 
       // The CLI adapter supplied ISO timestamps. Preserve this boundary for deployment history.
       return JSON.parse(JSON.stringify(response)) as Record<string, unknown>;
-    } catch {
-      throw new TaskCommandError(request[1]);
+    } catch (error) {
+      const transient =
+        isProviderError(error) &&
+        (isTransientError(error) || isThrottlingError(error) || error.name === 'AbortError');
+
+      throw new TaskCommandError(request[1], transient);
     }
   };
 

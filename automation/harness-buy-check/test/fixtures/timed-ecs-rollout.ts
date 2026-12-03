@@ -36,12 +36,12 @@ function deployment(id: string, status: string, time: number) {
 type WatchItem = Record<'ready' | 'heartbeatAt' | 'verdict' | 'candidateVerdict', AttributeValue>;
 
 /** Models the ECS list lag and sequential CLI latency seen during the fourth lease. */
-export function timedEcsRollout(caseId: 'good' | 'bad') {
+export function timedEcsRollout(caseId: 'good' | 'bad', owner = rolloutConfig.experimentId) {
   const config = rolloutConfig;
   const startedAt = Date.now();
 
   const rowKey = {
-    experimentId: { S: `${config.experimentId}#${caseId}#watch` },
+    experimentId: { S: `${owner}#${caseId}#watch` },
   };
 
   const previous = deployment(
