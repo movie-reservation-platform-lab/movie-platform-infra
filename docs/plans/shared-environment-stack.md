@@ -2,6 +2,10 @@
 
 Status: done
 
+Review record: [PR #130 follow-up](shared-environment-stack-follow-up-review.md).
+**Historical implementation.** The [follow-up](shared-environment-stack-follow-up.md)
+supersedes the demo default and the commands below. Use the [current offline checks](../../README.md#shared-environment).
+
 ## 1. Summary
 
 Give the network and cluster a longer lifetime than the services using them.

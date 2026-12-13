@@ -1,5 +1,11 @@
 # Private Tempo rehearsal operations
 
+> **Historical workload procedure.** New demo deployments are paused because
+> the local tool requires a single workload stack. Use the [offline checks](../../README.md#shared-environment).
+> Only use the cleanup steps with matching saved assemblies and approval.
+> The shared ALB and endpoints survive workload deletion. See the
+> [conditions for resuming deployment](README.md#workload-deployment-status).
+
 Related: infra #54, [alert/dashboard slice](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/53),
 [environments lifecycle](https://github.com/movie-reservation-platform-lab/movie-platform-environments/issues/112),
 [coordination](https://github.com/movie-reservation-platform-lab/.github/issues/15).
@@ -55,6 +61,10 @@ logs. Existing endpoints remain in one AZ; both AMG subnets can reach them, but
 that is not multi-AZ availability. No NAT or public Tempo load balancer is added.
 
 ## Before deployment
+
+> Historical run only. The shared environment owns the endpoints and both
+> private subnets. The workload owns Tempo and the Grafana connection group.
+> Both stacks need matching Tempo settings for a future rehearsal.
 
 1. Confirm AWS account/region/SSO session and the target stack. Keep selected
    application image digests/admission evidence unchanged.
@@ -139,6 +149,9 @@ Native Tempo is not delivered until both ingestion and AMG queries pass live.
 
 ## Restore/detach BEFORE workload teardown
 
+> For an approved historical cleanup, use the saved assembly for that run.
+> A split workload deletion leaves the shared ALB and endpoints running.
+
 1. Restore the exact saved prior `vpcConfiguration` with `update-workspace`, or,
    if it was absent, explicitly remove it with
    `aws grafana update-workspace --workspace-id "$GRAFANA_WORKSPACE_ID"
@@ -147,7 +160,7 @@ Native Tempo is not delivered until both ingestion and AMG queries pass live.
    of the disposable workload subnets/security groups. Verify the old data-source
    path works again. Allow AMG-managed ENIs to disappear; do not delete them by
    hand via EC2.
-3. Only then disable Tempo/redeploy or use the normal workload teardown workflow.
+3. Only then follow the approved teardown procedure for the saved assembly.
    Environments #112 adds a fail-closed guard for attached AMG; do not bypass it.
    Retain observability/audit/artifact foundations as usual.
 

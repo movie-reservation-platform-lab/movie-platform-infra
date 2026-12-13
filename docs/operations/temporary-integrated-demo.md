@@ -1,12 +1,12 @@
 # Temporary Integrated AWS Demo Runbook
 
-Historical deployment sequence. For current code use the
-[audit demo runbook](audit-demo.md): audit and observability now deploy separately,
-and the task has an additional FireLens router. The artifact-copy background and
-existing smoke commands below remain useful; do not follow its old one-stack
-ownership/teardown assumptions.
+> **Historical workload procedure.** New demo deployments are paused because
+> the local tool requires a single workload stack. Use the [offline checks](../../README.md#shared-environment).
+> Only use the cleanup steps with matching saved assemblies and approval.
+> The shared ALB and endpoints survive workload deletion. See the
+> [conditions for resuming deployment](README.md#workload-deployment-status).
 
-This is the controlling operator path for the deadline-oriented seven-container
+This was the operator path for the deadline-oriented seven-container
 AWS demo. It deploys six independently published application images plus the
 repository-owned ADOT collector in one disposable Fargate task. Only the Nginx
 web container is reachable through the prefix-list-restricted ALB.
@@ -214,6 +214,8 @@ and teardown owner. Do not deploy from an unreviewed or dirty checkout.
 
 ## Gate 4: Deploy The Disposable Workload
 
+> Historical assemblies only. [New workload deployments are paused](README.md#workload-deployment-status).
+
 After explicit approval, rerun the preflight immediately before deployment:
 
 ```bash
@@ -289,17 +291,19 @@ the X-Ray and CloudWatch Logs panels. Confirm:
 
 ## Gate 6: Teardown
 
+> Historical assemblies only. [New workload deployments are paused](README.md#workload-deployment-status).
+
 Teardown is a new AWS mutation and requires explicit approval. Preserve
 `ArtifactFoundationStack`, its six retained ECR repositories/images,
 `CDKToolkit`, the GitHub OIDC trust stack, the customer-managed prefix list, and
 the Identity Center foundation.
 
-```bash
-npm run preflight:aws
-npm run cdk -- destroy MovieReservationWorkloadStack "${CDK_CONTEXT[@]}"
-```
+Run `npm run preflight:aws` and verify the account, Region and stack against
+the original run record. For approved cleanup, use the saved assembly with
+`cdk --app` as in the [historical example](audit-demo.md#6-stop-spending-drain-and-destroy-in-order).
+Stop if the matching assembly is missing. Do not synthesize from this checkout.
 
-**Approval gate:** wait before running the command. After destruction, verify
+After approved removal, verify
 that the workload stack, ALB, ECS service/tasks, VPC endpoints, log groups, AMP
 workspace, Grafana workspace, and Grafana role are gone. Record the sanitized
 result and complete the access-bootstrap privilege exit gate.

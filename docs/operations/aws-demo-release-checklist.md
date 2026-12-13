@@ -1,10 +1,16 @@
 # AWS Demo Release Checklist
 
-Use this checklist to release the standalone-account AWS demo in two deliberate
+> **Historical workload procedure.** New demo deployments are paused because
+> the local tool requires a single workload stack. Use the [offline checks](../../README.md#shared-environment).
+> Only use the cleanup steps with matching saved assemblies and approval.
+> The shared ALB and endpoints survive workload deletion. See the
+> [conditions for resuming deployment](README.md#workload-deployment-status).
+
+This checklist covered releasing the standalone-account AWS demo in two deliberate
 gates. Gate 1 delivers reviewed repository changes without touching AWS. Gate 2
 is a separately approved, supervised rehearsal against the real account.
 
-The detailed procedures remain authoritative:
+Related procedures from that rehearsal follow.
 
 - [Standalone-account access bootstrap](./standalone-account-access-bootstrap.md)
 - [AWS artifact-foundation runbook](./aws-artifact-foundation.md)
@@ -44,6 +50,8 @@ Gate 1 is complete only when every item above passes. Stop here and request
 explicit approval for the live rehearsal.
 
 ## Gate 2: Explicitly Approved AWS Acceptance Rehearsal
+
+> Historical assemblies only. [New workload deployments are paused](README.md#workload-deployment-status).
 
 Record only sanitized pass/fail evidence outside Git. Do not record complete
 account IDs, role ARNs/suffixes, SSO URLs, email addresses, or session data.
@@ -99,6 +107,8 @@ account IDs, role ARNs/suffixes, SSO URLs, email addresses, or session data.
       verified.
 
 ### Teardown and privilege exit gate
+
+> Historical assemblies only. [New workload deployments are paused](README.md#workload-deployment-status).
 
 - [ ] The preflight passes immediately before `cdk destroy`.
 - [ ] `MovieReservationWorkloadStack` and its ALB, ECS tasks/service, AMP workspace,
