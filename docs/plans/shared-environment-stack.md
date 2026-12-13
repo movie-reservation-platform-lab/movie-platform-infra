@@ -1,6 +1,6 @@
 # Shared ECS environment · infra [#102](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/102)
 
-Status: in-progress
+Status: done
 
 ## 1. Summary
 
@@ -95,7 +95,7 @@ health. Add component signals when their owners exist.
 
 - [x] Characterize the demo and check the new contract in Jest (balanced, regression coverage).
 - [x] Extract the resources and bindings in `lib/`, compose in `bin/infra.ts` (deep, network ownership).
-- [ ] Verify both templates, document the commands and run CI (balanced, integration).
+- [x] Verify both templates, document the commands and run CI (balanced, integration).
 
 ## 13. Testing strategy
 
@@ -142,15 +142,22 @@ architecture stays unchanged. No ADR candidate.
 
 ### Offline verification
 
-Compared the working tree against `ef06ac8` from the infra root.
+**Verified offline** at `b90aad1` against `ef06ac8` from the infra root.
+The original environment-only command failed on the missing application
+image. Before the change the split command produced only the demo stack.
 
 | Check | Result |
 |---|---|
 | AC-01 | The standalone template matches the environment template in the split assembly. |
-| AC-02 | The workload imports the shared listener. Its service depends on its web rule. The shared template contains no service, target group or forwarding rule. |
-| AC-03 | All 47 focused tests passed. The parsed demo templates matched except for CDK metadata. |
+| AC-02 | All seven shared imports have matching exports. The workload imports the shared listener. Its service depends on its web rule. The shared template contains no service, target group or forwarding rule. |
+| AC-03 | All 47 focused tests passed. All 56 demo resources and 18 outputs matched after excluding CDK metadata. |
 
-Independent review found an incoming dependency on demo foundations in the
+`npm run build:root`, both new synth scripts, the default offline synth,
+`git diff --check` and the full `npm run ci` passed. For local CI, setting
+`TMPDIR=/var/tmp` kept the experiment tests outside an existing Git worktree
+in the default temporary directory.
+
+Independent design review found an incoming dependency on demo foundations in the
 development fixture. A failing assertion reproduced it. The foundation prefix
 now follows the environment and the same assertion passes. The README documents
 the offline commands. No deployment, routing, alarm transition or teardown
@@ -158,8 +165,9 @@ has been tested in AWS.
 
 ## 20. Handoff
 
-Use the issue and the ownership diagram above. Start with the assertions, run
-the focused workload suite and offline synths, then `npm run ci`. Leave the
-PR open. Keep live work separate.
+For [#103](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/103),
+start with `importEnvironment` and model recommendation-service. Assert the
+task, alarm settings and running revision parameter before wiring a second
+service. Keep the environment free of references to component resources.
 
 </details>
