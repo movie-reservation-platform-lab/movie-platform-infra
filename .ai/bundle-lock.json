@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "catalog": {
-    "revision": "69d458fa5c364f1cccb040c43c498a3aeffba770"
+    "revision": "272b7438e3eb42e83aacc001948c4ae6fbb8c643"
   },
   "packs": [
     "core",
@@ -69,7 +69,7 @@
       ]
     },
     "skills/adr": {
-      "sha256": "2d15ea632a80133e394290890f4be589bdb1748edcf13ec5cb3053082be7e8c2",
+      "sha256": "9f02bc0e7ff0d5e68332c2a3419c70ba6086177e68bc7e0abd901d8f05615c69",
       "packs": [
         "core",
         "docs"
@@ -148,7 +148,7 @@
       ]
     },
     "skills/plan-sweep": {
-      "sha256": "77123485bd58d4884011a67c64cb671086563ec4444e598cd2ce93bf601e8822",
+      "sha256": "60fd20ebdfc6d65d4a6229dc7a6a78cc401c8cad9b73c89c92e9f76a03906e84",
       "packs": [
         "core"
       ]
