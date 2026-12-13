@@ -35,21 +35,37 @@ export interface DeploymentTarget {
   readonly region?: string;
 }
 
-/** Fully validated configuration passed to the workload stack. */
-export interface PlatformConfig {
+/** Environment settings can be validated without access to any application image. */
+export interface EnvironmentConfig {
   readonly platformName: 'movie-reservation-platform';
   readonly serviceName: 'movie-platform-demo';
-  readonly environmentName: 'aws-demo';
+  readonly environmentName: 'aws-demo' | 'development';
   readonly allowedIngressPrefixListId: string;
-  readonly applicationImages: ApplicationImagesConfig;
   readonly auditPublisher: AuditPublisherConfig;
   readonly vpcMaxAzs: 2;
   readonly workloadAzCount: 1;
   readonly enableEcsExec: boolean;
   readonly enableTempo: boolean;
-  readonly metricsExportIntervalSeconds: number;
   readonly demoAuthEnabled: boolean;
   readonly demoAuthSecretArn?: string;
+}
+
+/** The current demo is bound to the existing aws-demo foundations. */
+export interface PlatformConfig extends EnvironmentConfig {
+  readonly environmentName: 'aws-demo';
+  readonly applicationImages: ApplicationImagesConfig;
+  readonly metricsExportIntervalSeconds: number;
+}
+
+/** Keep split synthesis opt-in while the demo operator manages a single stack. */
+export function resolveTopology(value: unknown): 'demo' | 'environment' | 'split' {
+  if (value === undefined) {
+    return 'demo';
+  }
+  if (value === 'demo' || value === 'environment' || value === 'split') {
+    return value;
+  }
+  throw new Error('topology must be demo, environment or split.');
 }
 
 /** Untrusted values accepted from CDK context at the application boundary. */
@@ -341,17 +357,24 @@ function parseAuditPublisherConfig(
   };
 }
 
-/** Validate all external context once before constructing any AWS resources. */
-export function resolvePlatformConfig(
+/** Read the shared settings without requiring a release record. */
+export function resolveEnvironmentConfig(
   context: PlatformConfigContext,
   deploymentTarget: DeploymentTarget = {},
-): PlatformConfig {
+): EnvironmentConfig {
   const allowedIngressPrefixListId = parseAllowedIngressPrefixListId(
     context.allowedIngressPrefixListId,
   );
 
+  return parseEnvironmentSettings(context, deploymentTarget, allowedIngressPrefixListId);
+}
+
+function parseEnvironmentSettings(
+  context: PlatformConfigContext,
+  deploymentTarget: DeploymentTarget,
+  allowedIngressPrefixListId: string,
+): EnvironmentConfig & { readonly environmentName: 'aws-demo' } {
   assertConcreteDeploymentTarget(deploymentTarget);
-  const applicationImages = parseApplicationImages(context, deploymentTarget);
   const demoAuthEnabled = parseBoolean(context.demoAuthEnabled, 'demoAuthEnabled');
   let demoAuthSecretArn: string | undefined;
 
@@ -377,7 +400,6 @@ export function resolvePlatformConfig(
     serviceName: 'movie-platform-demo',
     environmentName: 'aws-demo',
     allowedIngressPrefixListId,
-    applicationImages,
     auditPublisher: parseAuditPublisherConfig(context, deploymentTarget),
     vpcMaxAzs: 2,
     workloadAzCount: 1,
@@ -385,6 +407,19 @@ export function resolvePlatformConfig(
     enableTempo: parseBoolean(context.enableTempo, 'enableTempo'),
     demoAuthEnabled,
     demoAuthSecretArn,
+  };
+}
+
+/** Only the workload requires digest-pinned images and collector settings. */
+export function resolvePlatformConfig(
+  context: PlatformConfigContext,
+  deploymentTarget: DeploymentTarget = {},
+): PlatformConfig {
+  const prefixList = parseAllowedIngressPrefixListId(context.allowedIngressPrefixListId);
+  const applicationImages = parseApplicationImages(context, deploymentTarget);
+  return {
+    ...parseEnvironmentSettings(context, deploymentTarget, prefixList),
+    applicationImages,
     metricsExportIntervalSeconds: parseIntegerInRange(
       context.metricsExportIntervalSeconds,
       'metricsExportIntervalSeconds',

@@ -12,7 +12,24 @@ New to the repository? Start with the [code and test reading guide](docs/archite
 
 ## Next delivery work
 
-**Start with [#102](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/102).** Extract the cluster, networking, listeners and service discovery from the shared workload. The first review should show that the shared stack synthesizes independently and that the workload consumes its outputs.
+**Review the [shared ECS environment](docs/plans/shared-environment-stack.md) offline.** The network, cluster and listener can now outlive the workload. All six applications still run in one task.
+
+<details>
+<summary>Check the two stacks locally · #102</summary>
+
+Run these commands from the repository root after `npm ci`.
+
+| Command | What to look for |
+|---|---|
+| `npm run synth:environment` | `cdk.out/environment/SharedEnvironmentStack.template.json` contains the network, cluster, Service Connect namespace, ALB, listener and health alarm. No application images are required. |
+| `npm run synth:split` | `cdk.out/split/` contains the same environment plus the workload. The workload imports the listener and owns the rule that routes traffic to web. |
+| `npm run test:cdk:workload` | Assertions check ownership, environment names, private ingress and the existing demo. |
+
+Both synths use fake inputs and disable lookups. The demo operator still uses
+the default single stack. The split reuses its physical names. Do not deploy
+these templates alongside the demo or use them as an in-place migration.
+
+</details>
 
 - Build the [per-service construct](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/103), then split the recommendation pair, reservation MCP and agent, web, and reservation API in that order. Finish the full six-service shape before the first approved deployment.
 - Use [CodePipeline V2 and CodeBuild](docs/plans/codepipeline-workload-release-spike.md) for releases. The [reusable pipeline](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/108) comes after the gate contract and remaining deployment checks. The first target is recommendation-service in development.
@@ -116,6 +133,8 @@ npm run validate:managed-metrics-smoke
 npm run validate:integrated-demo-smoke
 npm run validate:grafana-dashboard
 npm run synth:ecr-contract
+npm run synth:environment
+npm run synth:split
 npm run synth:artifact-foundation
 npm run synth:audit
 npm run synth:audit-account

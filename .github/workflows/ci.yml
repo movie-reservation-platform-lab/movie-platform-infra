@@ -207,6 +207,11 @@ jobs:
       - name: Run workload offline synth contract
         run: npm run synth:ecr-contract
 
+      - name: Synthesize environment alone and with the workload
+        run: |
+          npm run synth:environment
+          npm run synth:split
+
       - name: Run artifact-foundation offline synth contract
         run: npm run synth:artifact-foundation
 
