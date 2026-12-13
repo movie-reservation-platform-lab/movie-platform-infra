@@ -8,11 +8,67 @@ build, test, and publish immutable artifacts; this CDK app consumes application
 images by private ECR digest and does not build sibling repository source during
 synth or deployment.
 
-New to the repository? Start with the [code and test reading guide](docs/architecture/code-reading-guide.md).
+Start with the [shared environment](#shared-environment) for current stack ownership.
+The [code and test reading guide](docs/architecture/code-reading-guide.md) covers image admission.
+
+## Shared environment
+
+> **New demo deployments are paused.** The local demo tool rejects the new
+> two-stack assembly. Run the offline checks below. Keep saved assemblies
+> for approved cleanup of matching historical runs. Deleting a workload
+> alone leaves the shared load balancer and interface endpoints billing.
+> Resume deployments after the six-service split and validation of the
+> [deployment and cleanup procedure](docs/operations/README.md#workload-deployment-status).
+
+```mermaid
+flowchart LR
+  F["Audit and observability"] -->|supply foundation exports| E["Shared environment"]
+  E -->|provides cluster and listener| W["Workload with web route"]
+  E -->|provides cluster and namespace| I["Internal API test consumer"]
+```
+
+*The platform owns the shared network. Each consumer owns its own routes.*
+
+Run from the repository root after `npm ci`. These commands use fake inputs
+and disable AWS lookups. Each environment-only run replaces its previous output.
+
+| Command | What to inspect |
+|---|---|
+| `npm run synth:environment` | `cdk.out/environment/SharedEnvironmentStack.template.json` without app images |
+| `npm run synth:environment -- -c environment=development` | Development names and imports in the same file |
+| `npm run synth:ecr-contract` | Both stack templates in `cdk.out/` using six pinned test images |
+| `npm run validate:environment` | Check both CLI selections against their exports, VPC tags and foundation imports |
+| `npm run test:cdk:workload` | Ownership, network access and a separate internal consumer for each environment |
+
+<details>
+<summary>How to consume the shared environment</summary>
+
+Use `importEnvironment` once per consumer stack in the same account and Region.
+The helper reads `MoviePlatform:<environment>:<key>` exports. An internal API
+can reference the cluster, task subnets and Service Connect namespace without
+creating a public route. The web workload also uses the listener and owns its
+target group, forwarding rule and task access to the endpoints. See the
+[independent consumer test](test/shared-environment.test.ts) and
+[workload example](lib/infra-stack.ts).
+
+Use `taskSubnets` for ECS. Only the first isolated subnet has the S3 route
+for image pulls. Both subnets are available for Grafana. Tasks and interface
+endpoints share one Availability Zone. Revisit endpoint costs, NAT and outbound
+access before adding a task subnet or starting the first live split deployment.
+
+The workload still targets `aws-demo`. The development environment needs
+`MoviePlatformDevelopment` exports for `AlbAccessLogBucketName`,
+`AmpWorkspaceArn`, `AuditDeliveryStreamArn` and, with Tempo,
+`GrafanaDataAccessRoleArn`. The current foundation apps publish demo exports.
+Development synthesis does not verify that those prerequisites exist.
+
+</details>
 
 ## Next delivery work
 
-**Start with [#102](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/102).** Extract the cluster, networking, listeners and service discovery from the shared workload. The first review should show that the shared stack synthesizes independently and that the workload consumes its outputs.
+See the [reviewed plan](docs/plans/shared-environment-stack-follow-up.md).
+Pilot a dedicated infrastructure repository with recommendation-service after
+[proving package consumption](docs/architecture/modular-cdk-repository-strategy.md#extraction-criteria).
 
 - Build the [per-service construct](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/103), then split the recommendation pair, reservation MCP and agent, web, and reservation API in that order. Finish the full six-service shape before the first approved deployment.
 - Use [CodePipeline V2 and CodeBuild](docs/plans/codepipeline-workload-release-spike.md) for releases. The [reusable pipeline](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/108) comes after the gate contract and remaining deployment checks. The first target is recommendation-service in development.
@@ -29,7 +85,8 @@ The current CDK apps have separate lifecycle boundaries:
   teardown must preserve this stack and its retained repositories. Cleanup
   inspection reads an explicit artifact destination catalog; it does not
   discover sibling repositories from the workspace.
-- `MovieReservationWorkloadStack` owns the disposable AWS demo reservation workload.
+- `SharedEnvironmentStack` owns the VPC, endpoints, cluster, namespace, ALB, listener and environment alarm.
+- `MovieReservationWorkloadStack` owns the web rule, target group, task security group, ECS service and task definition.
 - `ObservabilityStack` owns AMP, optional Grafana and operational log groups.
 - The legacy audit-demo workspace's `AuditStack` owns Firehose, the S3 audit/ALB
   archives, CloudTrail and Athena.
@@ -39,33 +96,15 @@ The current CDK apps have separate lifecycle boundaries:
 - `GitHubOidcTrustStack` owns the GitHub provider and separate artifact-admission
   and workload-deployment entry roles.
 
-The opt-in [private Tempo rehearsal backend](docs/operations/private-tempo.md)
+The [historical private Tempo rehearsal](docs/operations/private-tempo.md)
 adds native Grafana tracing while retaining AMP and X-Ray. It is disabled by
 default and requires explicit AMG attach/detach steps before workload teardown.
 
-Start with the [audit demo deploy/destroy runbook](docs/operations/audit-demo.md)
-and [architecture](docs/architecture/audit-and-observability.md). The audit and
-observability foundations
-must exist before workload deployment. Their resources are not deleted by a
-workload-only teardown.
-
-`MovieReservationWorkloadStack` models:
-
-- public Application Load Balancer;
-- two-AZ VPC with public and isolated subnet groups;
-- private isolated Fargate task pinned to one workload Availability Zone;
-- no NAT Gateway;
-- ECS cluster named `movie-reservation-platform-aws-demo`;
-- six independently published, digest-pinned application images from private
-  ECR in one temporary eight-container task;
-- repository-owned ADOT collector and FireLens/Fluent Bit router image assets;
-- imported operational log groups owned by the observability stack;
-- ADOT sidecar exporting traces to X-Ray and application/ECS metrics to
-  CloudWatch and AMP;
-- imported AMP and Grafana discovery outputs;
-- VPC endpoints for ECR image pull, CloudWatch Logs, X-Ray, AMP remote write,
-  STS, Firehose and (when demo login is enabled) Secrets Manager;
-- native ALB access logs in the audit-owned bucket.
+The shared environment supplies a prefix-list-restricted HTTP listener with
+a fixed 404 fallback, ALB access logs, isolated task networking without NAT,
+and a health alarm for ALB-generated 5xx and rejected connections. A quiet
+load balancer gives no evidence about application health or traffic volume.
+The workload imports telemetry and audit foundation outputs separately.
 
 The integrated task runs the Nginx frontend, deterministic reservation agent,
 two MCP servers, two APIs, ADOT and the audit router. Only web port 8088
@@ -116,6 +155,8 @@ npm run validate:managed-metrics-smoke
 npm run validate:integrated-demo-smoke
 npm run validate:grafana-dashboard
 npm run synth:ecr-contract
+npm run synth:environment
+npm run synth:environment -- -c environment=development
 npm run synth:artifact-foundation
 npm run synth:audit
 npm run synth:audit-account
@@ -198,11 +239,8 @@ npm run preflight:aws
 The preflight must pass before each short group of AWS mutations. Keep real
 account and role values in the operator-owned JSON target outside Git. Follow
 the [artifact-foundation runbook](docs/operations/aws-artifact-foundation.md)
-for the persistent ECR boundary, the detailed
-[workload deployment runbook](docs/operations/aws-cdk-deployment.md) for the
-disposable demo, and the
-[two-gate release checklist](docs/operations/aws-demo-release-checklist.md) for
-an approved rehearsal.
+for the persistent ECR boundary. New workload deployments remain
+[paused](#shared-environment).
 
 ## Artifact Foundation Workflow
 
@@ -338,31 +376,15 @@ not add `0.0.0.0/0`.
 
 ## Workload CDK Workflow
 
-Use the
-[temporary integrated demo runbook](docs/operations/temporary-integrated-demo.md)
-as the controlling sequence for the six-image release. It supplies the complete
-context array and separate approval gates for foundation expansion, exact
-artifact copying, CDK diff, workload deployment, Grafana setup, smoke, and
-teardown.
-
-Do not run `deploy` until the account, Region, stack name, ingress prefix list,
-all six application digests, expected cost, and teardown owner are clear. The
-stack creates a public ALB, ECS/Fargate service, an ADOT Docker image asset,
-CloudWatch log groups, custom and enhanced Container Insights metrics, AMP and
-Managed Grafana workspaces, a Grafana data-access role, and interface VPC
-endpoints.
-
-For a real deploy, replace `pl-0123456789abcdef0` with your customer-managed
-IPv4 prefix list ID. The configuration boundary validates the ID shape offline.
-Follow the authenticated
-[prefix-list preflight](docs/operations/aws-cdk-deployment.md#prefix-list-preflight)
-to verify the external list's ownership, Region, IPv4 family, capacity, and
-entries before deployment.
+Use the [offline commands](#shared-environment). The old `topology=demo`
+selector is retired. The default emits a shared environment and a workload
+that imports it. The environment-only command sets `topology=environment`.
+Use the same endpoint options for both stacks.
 
 ## Smoke Tooling
 
-After deployment, run the three application scenarios through the public web
-route before the telemetry-specific checks:
+These commands describe a previously approved integrated demo. They have
+not been verified against the future six-service layout.
 
 ```bash
 npm run smoke:integrated-demo -- \
@@ -391,32 +413,19 @@ a stalled request still produces an `amp_query` failure report.
 
 ## Teardown
 
-Use the [current drain-and-destroy sequence](docs/operations/audit-demo.md#6-stop-spending-drain-and-destroy-in-order)
-with the reviewed assemblies and explicit operator approval. Destroy the workload
-before its audit and observability foundations because it imports their outputs.
+For a historical demo, use its saved, reviewed assemblies and the matching
+[cleanup procedure](docs/operations/audit-demo.md#6-stop-spending-drain-and-destroy-in-order)
+with explicit approval. Never substitute newly synthesized templates.
 
-Workload-only teardown removes its ALB, ECS service/tasks, VPC and endpoints.
-AMP, Grafana, operational log groups and audit storage belong to independent
-foundations and require their own cleanup steps. Confirm those separately when
-performing full demo cleanup; retained audit objects have a distinct deletion opt-in. The
-customer-managed prefix list, CDK bootstrap, Organizations, and IAM Identity
-Center resources are account/Region-level and are not part of
-`MovieReservationWorkloadStack`. Follow the bootstrap runbook's first-rehearsal exit gate
-to replace and remove the temporary `AdministratorAccess` assignment before a
-second workload deployment.
-
-This is routine demo teardown. It intentionally preserves
-`ArtifactFoundationStack` and the retained ECR repositories. For final project
-cleanup, follow the separate controlling runbook and inspect readiness first:
-
-```bash
-npm run cleanup:artifact-foundation
-```
+The split requires removing workloads before the shared environment, and
+the environment before its foundations. Verify the ALB and interface endpoints
+separately. Preserve the CDK bootstrap, prefix list, identity configuration
+and retained ECR repositories during routine cleanup. See the
+[operations index](docs/operations/README.md#workload-deployment-status).
 
 ## Optional Context
 
-Append `-c enableEcsExec=true` to every synth, diff, deploy, and destroy command
-that uses the runbook's complete `CDK_CONTEXT` array.
+Apply `-c enableEcsExec=true` consistently to both environment and workload synthesis.
 
 `enableEcsExec=true` enables ECS Exec on the service, adds the private
 `ssmmessages` endpoint, and grants the ECS task role permission to open the SSM

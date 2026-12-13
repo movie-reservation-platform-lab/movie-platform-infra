@@ -4,12 +4,28 @@ This folder owns runbooks and operational notes for the standalone platform
 infrastructure repository. Alarm response runbooks for on-call live in
 [runbooks](../runbooks/README.md).
 
+## Workload deployment status
+
+**New demo deployments are paused.** The local operator accepts only a
+single workload stack. The [offline synthesis commands](../../README.md#shared-environment)
+now produce an environment alone or an environment and a workload. Keep the
+assembly check enabled.
+
+For old runs, use only the saved, reviewed assemblies and matching approved
+cleanup procedure. The new workload imports the shared network. Removing it
+alone leaves the ALB and interface endpoints running and billable.
+
+Before [the first split rehearsal](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/107),
+complete the six-service split and verify that the operator can review, deploy,
+observe and clean up each stack in dependency order. Remove consumers before
+their shared environment and its foundations. Live work needs separate approval.
+
 ## Runbooks
 
-- [Audit Demo Deploy, Investigate and Cleanup](./audit-demo.md): current
-  three-stack deployment, demo credentials, correlation queries and full cost
-  cleanup. Supersedes the old single-stack deployment sequence below.
-
+- [Historical audit demo](./audit-demo.md) covers the previous three-stack
+  rehearsal, investigation and cleanup.
+- [Historical private Tempo rehearsal](private-tempo.md) explains how to detach
+  Grafana before removing its network access.
 - [AWS Artifact Foundation Runbook](./aws-artifact-foundation.md): controlling
   path for the persistent ECR foundation, its deployment, verification,
   admission handoff, recovery, and guarded final cleanup.
@@ -25,15 +41,14 @@ infrastructure repository. Alarm response runbooks for on-call live in
 - [Standalone-Account Identity Center And Grafana Access Bootstrap](./standalone-account-access-bootstrap.md):
   persistent Organization/Identity Center prerequisites, MFA-backed operator
   access, and the temporary-Admin-to-Editor Grafana workflow.
-- [AWS CDK Deployment Runbook](./aws-cdk-deployment.md)
+- [Historical AWS CDK deployment](./aws-cdk-deployment.md)
 - [Container Admission Permissions](./container-admission-permissions.md): exact
   six-repository IAM boundary, pilot/v3 evidence prerequisites and independent
   trust-stack rollout.
 - [Temporary Integrated AWS Demo Runbook](./temporary-integrated-demo.md):
   previous demo's artifact-copy and smoke background for six exact images,
   unified Grafana correlation, three-scenario smoke, and routine teardown.
-- [AWS Demo Release Checklist](./aws-demo-release-checklist.md): the offline
-  repository gate followed by the separately approved live rehearsal.
+- [Historical AWS demo checklist](./aws-demo-release-checklist.md)
 
 ## Operational Rules
 

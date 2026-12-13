@@ -1,8 +1,13 @@
 import * as cdk from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { readFileSync } from 'node:fs';
+import { SharedEnvironmentStack } from '../lib/environment-stack';
 import { MovieReservationWorkloadStack } from '../lib/infra-stack';
-import { APPLICATION_COMPONENT_INPUTS, resolvePlatformConfig } from '../lib/config/platform-config';
+import {
+  APPLICATION_COMPONENT_INPUTS,
+  resolveEnvironmentConfig,
+  resolvePlatformConfig,
+} from '../lib/config/platform-config';
 
 interface SynthesizedResource {
   readonly Type: string;
@@ -98,7 +103,12 @@ test('enabled Tempo is a separate private task with non-root readiness and stabl
 });
 
 test('AMG can reach existing AWS query APIs and only its own AssumeRole target', () => {
-  const t = template(true);
+  const t = Template.fromStack(
+    new SharedEnvironmentStack(new cdk.App(), 'Shared', {
+      env: target,
+      config: resolveEnvironmentConfig({ ...baseContext, enableTempo: true }, target),
+    }),
+  );
 
   for (const suffix of ['monitoring', 'ec2', 'aps']) {
     t.hasResourceProperties('AWS::EC2::VPCEndpoint', {

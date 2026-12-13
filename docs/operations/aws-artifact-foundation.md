@@ -11,12 +11,12 @@ issue #12 implementation PRs, run only the credential-free checks.
 
 ## Lifecycle Boundaries
 
-The repository deliberately has two CDK applications with different lifecycles:
+The artifact foundation outlives both workload and shared environment.
 
 | Boundary | Entrypoint and command | Routine action |
 | --- | --- | --- |
 | Persistent artifact foundation | `bin/artifact-foundation.ts`; `npm run cdk:foundation -- ...` | Preserve between demos |
-| Disposable demo workload | `bin/infra.ts`; `npm run cdk -- ...` | Destroy promptly after a demo |
+| Workload and shared environment | [Offline synthesis](../../README.md#shared-environment) | [New demo deployments are paused](README.md#workload-deployment-status) |
 
 `ArtifactFoundationStack` owns one account-local and Region-local ECR repository
 for each integrated demo component: reservation web, agent, reservation MCP,
@@ -222,6 +222,9 @@ corrective PR before continuing.
 
 ## Artifact Admission And Workload Handoff
 
+> [New workload deployments are paused](README.md#workload-deployment-status).
+> The foundation workflow remains independent.
+
 Issue #12 stops after the empty foundation is accepted and redeployed. It does
 not copy a GHCR image or deploy the workload.
 
@@ -233,7 +236,7 @@ In the later environments-owned release workflow:
 4. Record the source and admitted digests in sanitized release evidence.
 5. Pass every `destinationImageReference` plus its environments-owned
    `deploymentVersion` (derived from the full source revision) to
-   the [workload deployment runbook](./aws-cdk-deployment.md).
+   the [offline workload synthesis](../../README.md#shared-environment).
 6. Verify the requested digest against the running ECS task in the later
    environments acceptance workflow.
 
@@ -242,9 +245,9 @@ a deployable selector.
 
 ## Routine Demo Teardown
 
-Routine teardown destroys only `MovieReservationWorkloadStack` using the
-[workload deployment runbook](./aws-cdk-deployment.md#teardown). It must
-preserve:
+Use [the procedure for the reviewed assembly](README.md#workload-deployment-status).
+Workload deletion alone leaves the shared environment and its billable resources.
+Routine cleanup must preserve the following resources.
 
 - `ArtifactFoundationStack` and every admitted image;
 - `CDKToolkit`;

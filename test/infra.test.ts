@@ -2,9 +2,11 @@ import * as cdk from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import * as ecrAssets from 'aws-cdk-lib/aws-ecr-assets';
 
+import { SharedEnvironmentStack } from '../lib/environment-stack';
 import { MovieReservationWorkloadStack } from '../lib/infra-stack';
 import {
   APPLICATION_COMPONENT_INPUTS,
+  resolveEnvironmentConfig,
   resolvePlatformConfig,
   type DeploymentTarget,
   type PlatformConfigContext,
@@ -62,8 +64,14 @@ interface Container {
   readonly Cpu: number;
   readonly Memory: number;
   readonly Essential: boolean;
-  readonly DependsOn?: Array<{ readonly Condition: string; readonly ContainerName: string }>;
-  readonly Environment?: Array<{ readonly Name: string; readonly Value: unknown }>;
+  readonly DependsOn?: Array<{
+    readonly Condition: string;
+    readonly ContainerName: string;
+  }>;
+  readonly Environment?: Array<{
+    readonly Name: string;
+    readonly Value: unknown;
+  }>;
   readonly HealthCheck?: Record<string, unknown>;
   readonly LogConfiguration?: { readonly Options?: Record<string, unknown> };
   readonly PortMappings?: Array<{ readonly ContainerPort: number }>;
@@ -87,6 +95,23 @@ function createStack(
       target,
     ),
   });
+}
+
+function sharedEnvironment(overrides: PlatformConfigContext = {}): Template {
+  const config = resolveEnvironmentConfig(
+    {
+      allowedIngressPrefixListId: 'pl-0123456789abcdef0',
+      auditEventBusArn: TEST_AUDIT_EVENT_BUS_ARN,
+      ...overrides,
+    },
+    TEST_TARGET,
+  );
+  return Template.fromStack(
+    new SharedEnvironmentStack(new cdk.App(), 'Shared', {
+      env: TEST_TARGET,
+      config,
+    }),
+  );
 }
 
 function synthesized(overrides: PlatformConfigContext = {}): Template {
@@ -391,13 +416,14 @@ describe('MovieReservationWorkloadStack', () => {
     });
   });
 
-  describe('private network and endpoints', () => {
+  describe('shared environment network and endpoints', () => {
+    const network = sharedEnvironment();
     it('creates the no-NAT private workload network and required AWS endpoints', () => {
-      template.resourceCountIs('AWS::EC2::NatGateway', 0);
-      template.resourceCountIs('AWS::EC2::Subnet', 4);
-      template.resourceCountIs('AWS::EC2::InternetGateway', 1);
+      network.resourceCountIs('AWS::EC2::NatGateway', 0);
+      network.resourceCountIs('AWS::EC2::Subnet', 4);
+      network.resourceCountIs('AWS::EC2::InternetGateway', 1);
 
-      const endpointServices = resources(template, 'AWS::EC2::VPCEndpoint').map(
+      const endpointServices = resources(network, 'AWS::EC2::VPCEndpoint').map(
         ({ Properties }) => Properties?.ServiceName,
       );
 
@@ -416,7 +442,7 @@ describe('MovieReservationWorkloadStack', () => {
     });
 
     it('restricts the EventBridge endpoint policy to PutEvents on the exact central audit bus', () => {
-      const endpoints = resources(template, 'AWS::EC2::VPCEndpoint');
+      const endpoints = resources(network, 'AWS::EC2::VPCEndpoint');
 
       const eventBridgeEndpoint = endpoints.find(({ Properties }) =>
         JSON.stringify(Properties?.ServiceName).includes('.events'),
@@ -709,7 +735,7 @@ describe('MovieReservationWorkloadStack', () => {
         'movie-reservation-service',
       );
 
-      template.hasResourceProperties('AWS::EC2::SecurityGroupIngress', {
+      sharedEnvironment().hasResourceProperties('AWS::EC2::SecurityGroupIngress', {
         FromPort: 80,
         ToPort: 80,
         IpProtocol: 'tcp',
@@ -729,7 +755,8 @@ describe('MovieReservationWorkloadStack', () => {
     });
 
     it('enables ALB native access logs in the audit-owned bucket', () => {
-      template.hasResourceProperties('AWS::ElasticLoadBalancingV2::LoadBalancer', {
+      const network = sharedEnvironment();
+      network.hasResourceProperties('AWS::ElasticLoadBalancingV2::LoadBalancer', {
         LoadBalancerAttributes: Match.arrayWith([
           { Key: 'access_logs.s3.enabled', Value: 'true' },
           {
@@ -740,8 +767,8 @@ describe('MovieReservationWorkloadStack', () => {
         ]),
       });
 
-      template.resourceCountIs('AWS::S3::Bucket', 0);
-      template.resourceCountIs('AWS::APS::Workspace', 0);
+      network.resourceCountIs('AWS::S3::Bucket', 0);
+      network.resourceCountIs('AWS::APS::Workspace', 0);
     });
   });
 
@@ -961,7 +988,9 @@ describe('MovieReservationWorkloadStack', () => {
       enabled.hasResourceProperties('AWS::ECS::Service', { EnableExecuteCommand: true });
 
       expect(JSON.stringify(enabled.toJSON())).toContain('ssmmessages:CreateControlChannel');
-      expect(JSON.stringify(enabled.toJSON())).toContain('ssmmessages');
+      sharedEnvironment({ enableEcsExec: true }).hasResourceProperties('AWS::EC2::VPCEndpoint', {
+        ServiceName: 'com.amazonaws.eu-central-1.ssmmessages',
+      });
     });
   });
 
@@ -1008,7 +1037,20 @@ describe('MovieReservationWorkloadStack', () => {
         }
 
         expect(JSON.stringify(enabled.toJSON())).toContain('secretsmanager:GetSecretValue');
-        expect(JSON.stringify(enabled.toJSON())).toContain('secretsmanager');
+        sharedEnvironment({
+          demoAuthEnabled: true,
+          demoAuthSecretArn: TEST_DEMO_AUTH_SECRET_ARN,
+        }).hasResourceProperties('AWS::EC2::VPCEndpoint', {
+          ServiceName: 'com.amazonaws.eu-central-1.secretsmanager',
+          PolicyDocument: {
+            Statement: [
+              Match.objectLike({
+                Action: 'secretsmanager:GetSecretValue',
+                Resource: TEST_DEMO_AUTH_SECRET_ARN,
+              }),
+            ],
+          },
+        });
 
         const taskPolicy = resources(enabled, 'AWS::IAM::Policy').find(({ Properties }) =>
           String(Properties?.PolicyName).includes('TaskRoleDefaultPolicy'),

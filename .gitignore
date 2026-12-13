@@ -26,3 +26,6 @@ cdk.out
 
 # Operator-owned acceptance journals and sanitized live-AWS notes.
 /.local/
+
+# Local feedback on catalog skills; the skill-bundle maintainer collects it.
+/.ai/feedback/

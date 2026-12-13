@@ -35,25 +35,54 @@ export interface DeploymentTarget {
   readonly region?: string;
 }
 
-/** Fully validated configuration passed to the workload stack. */
-export interface PlatformConfig {
+/** Only this many isolated subnets have an S3 gateway route for private image pulls. */
+export const WORKLOAD_AZ_COUNT = 1;
+
+/** Environment settings can be validated without access to any application image. */
+export interface EnvironmentConfig {
   readonly platformName: 'movie-reservation-platform';
-  readonly serviceName: 'movie-platform-demo';
-  readonly environmentName: 'aws-demo';
+  readonly environmentName: 'aws-demo' | 'development';
   readonly allowedIngressPrefixListId: string;
-  readonly applicationImages: ApplicationImagesConfig;
   readonly auditPublisher: AuditPublisherConfig;
   readonly vpcMaxAzs: 2;
-  readonly workloadAzCount: 1;
+  readonly workloadAzCount: typeof WORKLOAD_AZ_COUNT;
   readonly enableEcsExec: boolean;
   readonly enableTempo: boolean;
-  readonly metricsExportIntervalSeconds: number;
   readonly demoAuthEnabled: boolean;
   readonly demoAuthSecretArn?: string;
 }
 
+/** The current demo is bound to the existing aws-demo foundations. */
+export interface PlatformConfig extends EnvironmentConfig {
+  readonly serviceName: 'movie-platform-demo';
+  readonly environmentName: 'aws-demo';
+  readonly applicationImages: ApplicationImagesConfig;
+  readonly metricsExportIntervalSeconds: number;
+}
+
+export function resolveTopology(value: unknown): 'environment' | 'split' {
+  if (value === undefined || value === 'split') {
+    return 'split';
+  }
+  if (value === 'environment') {
+    return value;
+  }
+  throw new Error('topology must be environment or split. The single-stack demo is retired.');
+}
+
+function parseEnvironment(value: unknown): EnvironmentConfig['environmentName'] {
+  if (value === undefined || value === 'aws-demo') {
+    return 'aws-demo';
+  }
+  if (value === 'development') {
+    return value;
+  }
+  throw new Error('environment must be aws-demo or development.');
+}
+
 /** Untrusted values accepted from CDK context at the application boundary. */
 export interface PlatformConfigContext {
+  readonly environment?: unknown;
   readonly allowedIngressPrefixListId?: unknown;
   // Retain the established reservation-service keys for compatibility.
   readonly applicationImageReference?: unknown;
@@ -341,17 +370,30 @@ function parseAuditPublisherConfig(
   };
 }
 
-/** Validate all external context once before constructing any AWS resources. */
-export function resolvePlatformConfig(
+/** Read the shared settings without requiring a release record. */
+export function resolveEnvironmentConfig(
   context: PlatformConfigContext,
   deploymentTarget: DeploymentTarget = {},
-): PlatformConfig {
+): EnvironmentConfig {
   const allowedIngressPrefixListId = parseAllowedIngressPrefixListId(
     context.allowedIngressPrefixListId,
   );
 
+  return parseEnvironmentSettings(
+    context,
+    deploymentTarget,
+    allowedIngressPrefixListId,
+    parseEnvironment(context.environment),
+  );
+}
+
+function parseEnvironmentSettings(
+  context: PlatformConfigContext,
+  deploymentTarget: DeploymentTarget,
+  allowedIngressPrefixListId: string,
+  environmentName: EnvironmentConfig['environmentName'],
+): EnvironmentConfig {
   assertConcreteDeploymentTarget(deploymentTarget);
-  const applicationImages = parseApplicationImages(context, deploymentTarget);
   const demoAuthEnabled = parseBoolean(context.demoAuthEnabled, 'demoAuthEnabled');
   let demoAuthSecretArn: string | undefined;
 
@@ -374,17 +416,36 @@ export function resolvePlatformConfig(
 
   return {
     platformName: 'movie-reservation-platform',
-    serviceName: 'movie-platform-demo',
-    environmentName: 'aws-demo',
+    environmentName,
     allowedIngressPrefixListId,
-    applicationImages,
     auditPublisher: parseAuditPublisherConfig(context, deploymentTarget),
     vpcMaxAzs: 2,
-    workloadAzCount: 1,
+    workloadAzCount: WORKLOAD_AZ_COUNT,
     enableEcsExec: parseBoolean(context.enableEcsExec, 'enableEcsExec'),
     enableTempo: parseBoolean(context.enableTempo, 'enableTempo'),
     demoAuthEnabled,
     demoAuthSecretArn,
+  };
+}
+
+/** Only the workload requires digest-pinned images and collector settings. */
+export function resolvePlatformConfig(
+  context: PlatformConfigContext,
+  deploymentTarget: DeploymentTarget = {},
+): PlatformConfig {
+  const environmentName = parseEnvironment(context.environment);
+  if (environmentName !== 'aws-demo') {
+    throw new Error(
+      'Development supports the shared environment only. Use npm run synth:environment -- -c environment=development.',
+    );
+  }
+  const prefixList = parseAllowedIngressPrefixListId(context.allowedIngressPrefixListId);
+  const applicationImages = parseApplicationImages(context, deploymentTarget);
+  return {
+    ...parseEnvironmentSettings(context, deploymentTarget, prefixList, environmentName),
+    environmentName,
+    serviceName: 'movie-platform-demo',
+    applicationImages,
     metricsExportIntervalSeconds: parseIntegerInRange(
       context.metricsExportIntervalSeconds,
       'metricsExportIntervalSeconds',

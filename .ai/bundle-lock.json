@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "catalog": {
-    "revision": "5ab427ee3135c644ecd95fd6d8a02ca797343a47"
+    "revision": "272b7438e3eb42e83aacc001948c4ae6fbb8c643"
   },
   "packs": [
     "core",
@@ -10,7 +10,8 @@
     "teaching",
     "typescript",
     "aws-cdk",
-    "architecture"
+    "architecture",
+    "docs"
   ],
   "entities": {
     "agents/check-runner": {
@@ -26,7 +27,7 @@
       ]
     },
     "agents/readability-maintainability": {
-      "sha256": "d1b92b97be2ed0155102d65a093643666a4812fc9a23813759143440289816d6",
+      "sha256": "426936bf2f5986b202ddd8cfd7e8d219117925c9aeb366d13572f6584385bad7",
       "packs": [
         "review"
       ]
@@ -68,9 +69,10 @@
       ]
     },
     "skills/adr": {
-      "sha256": "2d15ea632a80133e394290890f4be589bdb1748edcf13ec5cb3053082be7e8c2",
+      "sha256": "9f02bc0e7ff0d5e68332c2a3419c70ba6086177e68bc7e0abd901d8f05615c69",
       "packs": [
-        "core"
+        "core",
+        "docs"
       ]
     },
     "skills/appsec-review": {
@@ -97,6 +99,12 @@
         "architecture"
       ]
     },
+    "skills/code-readability": {
+      "sha256": "111a37d826dac09f3b17bb76c4f0fed0f2314a7529a2c228743937a253baca07",
+      "packs": [
+        "review"
+      ]
+    },
     "skills/codebase-research": {
       "sha256": "50bc8db66343de57ed0448e10153a3e59004788735260e4815f7da6b74d3e452",
       "packs": [
@@ -121,6 +129,12 @@
         "teaching"
       ]
     },
+    "skills/mermaid-diagrams": {
+      "sha256": "9359cb2313cea43fc813df8e5b467b6da7cebbf601fa8cca86607fd66685ff77",
+      "packs": [
+        "docs"
+      ]
+    },
     "skills/model-routing": {
       "sha256": "ac08a4ebe5a0865afb14974dd6b1bba63a781c14662a2ca9a18b1624ea48622f",
       "packs": [
@@ -134,7 +148,7 @@
       ]
     },
     "skills/plan-sweep": {
-      "sha256": "f0e539e761d1ecc56d39850f2f5a3e11dc30e8ebb069d0b5777daf66a49c80a0",
+      "sha256": "60fd20ebdfc6d65d4a6229dc7a6a78cc401c8cad9b73c89c92e9f76a03906e84",
       "packs": [
         "core"
       ]
@@ -161,6 +175,24 @@
       "sha256": "2b614113b43c7e1f51931869e13ef6b126f79ff291015e271a092a23f28052b1",
       "packs": [
         "knowledge-base"
+      ]
+    },
+    "skills/readable-writing": {
+      "sha256": "9f9e232237554e88e880d6106a861b14c7e57abb0aa9f1ed5d3cb7fc3ce083f7",
+      "packs": [
+        "docs"
+      ]
+    },
+    "skills/skill-feedback": {
+      "sha256": "63f8c9e5460c128a1ce5fb9623c03f72621bb0d5d11039f2c9f29a99f342e9ec",
+      "packs": [
+        "core"
+      ]
+    },
+    "skills/tech-docs": {
+      "sha256": "44058e367c265bc12d2e1965a3c974fefac54ea7da72818387f694f3efbb4878",
+      "packs": [
+        "docs"
       ]
     },
     "skills/typescript": {

@@ -1,5 +1,8 @@
 # Standalone-Account Identity Center And Grafana Access Bootstrap
 
+> [New workload deployments are paused](README.md#workload-deployment-status).
+> The account access instructions are separate from the historical rehearsal.
+
 This runbook prepares the existing pay-as-you-go AWS account for short-lived
 human access through AWS IAM Identity Center and for access to the disposable
 Amazon Managed Grafana workspace created by this repository.
@@ -31,7 +34,7 @@ The identity and authorization layers are deliberately separate:
 | AWS CLI SSO profile | Requests short-lived credentials | Local profile persists; sessions expire |
 | Grafana workspace assignment | Admits the operator to one workspace | Disposable with the workspace |
 | Grafana workspace role | Allows Admin, Editor, or Viewer actions inside Grafana | Temporary Admin, then Editor |
-| Grafana data-access IAM role | Lets the Grafana service query AMP and CloudWatch | Created and destroyed by `MovieReservationWorkloadStack` |
+| Grafana data-access IAM role | Lets the Grafana service query AMP and CloudWatch | Owned by `ObservabilityStack` |
 
 An AWS account assignment does not grant Grafana workspace access. A Grafana
 human role does not grant the service permission to read metrics. Treating
@@ -354,7 +357,7 @@ the preflight.
 ## Phase 8: Temporary Grafana Admin, Then Editor
 
 Perform this phase only after all repository PRs have merged, the real rehearsal
-has separate approval, `MovieReservationWorkloadStack` is deployed, and the workspace is
+has separate approval, `ObservabilityStack` is deployed, and the workspace is
 `ACTIVE`.
 
 1. Pass the preflight immediately before using the AWS console.
@@ -400,7 +403,7 @@ References:
 
 After the first approved deployment and teardown:
 
-1. Verify that `MovieReservationWorkloadStack` and its Grafana workspace are gone.
+1. Check the reviewed inventory for workload, shared environment and observability resources separately. Workload deletion alone leaves shared endpoints, the ALB and Grafana.
 2. Verify that the Organization, Identity Center instance, operator, MFA-backed
    access, local profile, `CDKToolkit`, `ArtifactFoundationStack`, and retained
    ECR repository remain.
@@ -426,7 +429,9 @@ attempt. Passing application tests does not waive this gate.
 | AWS CLI profile and private target file | Preserve; let sessions expire normally | Local only |
 | `CDKToolkit` | Preserve until separately retired | No |
 | `ArtifactFoundationStack` and retained ECR repositories | Preserve between demos; use guarded final cleanup only | No; separate CDK app and cleanup command |
-| `MovieReservationWorkloadStack`, including Managed Grafana and its operator assignment | Destroy promptly | Yes |
+| Workload | Remove before its shared environment | Only its own resources |
+| Shared environment, including ALB and endpoints | Check separately after all consumers are gone | Separate stack |
+| Observability, including optional Grafana | Check workspace and assignments separately | Separate stack |
 
 Routine teardown must not disable IAM Identity Center, delete the Organization,
 delete the operator, or remove root recovery. Full account-prerequisite teardown
