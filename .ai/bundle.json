@@ -6,7 +6,8 @@
     "knowledge-base",
     "teaching",
     "aws-cdk",
-    "architecture"
+    "architecture",
+    "docs"
   ],
   "targets": [
     "agents-md",
