@@ -1,16 +1,21 @@
 # S2 · Deliver recommendation-service through CodePipeline
 
-Status: in-progress
+**CodePipeline V2 and CodeBuild selected.** In two disposable accounts, the release stopped before mutation when the watcher was unready, verified a healthy canary and bake, and reported a failed candidate after ECS restored both original tasks. Both accounts were retired.
+
+**Next evidence for [#101](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/101)** — Check transient bake alarms, halt and human recovery, infrastructure synchronization and interrupted writers. The original matrix below describes the planned cases. Only AC-01 through AC-03 ran live. Each new run and teardown needs separate approval.
 
 Review record: [Interactive S2 review](codepipeline-workload-release-spike-review.md)
 
 Test agreement: agreed for AC-01 through AC-07 (Q-09, 2026-11-22). Implementation authorization: given (offline AC-01–03 app, tests and runbook, 2026-11-22).
 
+<details>
+<summary>Original experiment design and decisions</summary>
+
 ## Decision for review
 
 Can an engineer release an admitted recommendation-service image independently to development, see why a quality gate stopped it, and establish which digest serves traffic afterward? Run one disposable CodePipeline V2 pipeline from delivery into workload-development in Frankfurt. Compare the first three executions with Harness, then exercise the two failure modes Harness left open. The later infrastructure check answers whether an infrastructure update can undo a successful workload release.
 
-The service repository owns the image. This experiment starts at admission of an immutable image. Use one component and one environment. Fleet-wide rollout of the shared policy and the reusable construct belong to #108. The cross-account pipeline, parallel watcher and operator experience are hypotheses until measured. [S2 and S1 follow-up comments](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/101) · [Engine comparison](../../../docs/release-engine-decision.md)
+The service repository owns the image. This experiment starts at admission of an immutable image. Use one component and one environment. Fleet-wide rollout of the shared policy and the reusable construct belong to #108. The cross-account pipeline, parallel watcher and operator experience are hypotheses until measured. [S2 and S1 follow-up comments](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/101) · [S2 issue](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/101)
 
 ### Decisions
 
@@ -40,7 +45,9 @@ The service repository owns the image. This experiment starts at admission of an
 | Reuse the recipe renderer, response checks for both endpoints, candidate task attribution and readiness logic in `automation/harness-buy-check/src/{recipe,probe,watch,watch-observations}.ts`. Match the probe alarm from `apps/experiment-sandbox/lib/workload-stack.ts` including its 10-second period and breaching missing data. | Package the protected code for fixed CodeBuild projects. Replace delegate dispatch, sandbox-specific target resolution and result transport. Check the packaged worker against saved, sanitized AWS responses offline, including slow reads and rollback attribution. Extend the release controller only where S2 needs halt, interruption or reconciliation. |
 | S1 established ECS-direct release and CloudFormation recipe ownership. Harness Builds 4, 7 and 8 established blocked, healthy and verified revert outcomes. | CodePipeline owns scheduling and action status. ECS shifts traffic and performs automatic revert. The watcher samples candidate tasks and latches failures. The release worker verifies routing and every serving application container before reporting the outcome. |
 
-References for implementation are the [S1 evidence](evidence/ecs-canary-deployment-alarm-spike-2026-10.md), [Harness results](../../../movie-platform-environments/docs/plans/evidence/harness-trial-results.md) and [S1 infrastructure wrapper](../../scripts/ecs-canary-spike/infra-deploy.sh).
+References for implementation are the [S1 evidence](evidence/ecs-canary-deployment-alarm-spike-2026-10.md), the Harness trial results in the private evidence archive and [S1 infrastructure wrapper](../../scripts/ecs-canary-spike/infra-deploy.sh).
+
+</details>
 
 ## First three workload releases
 
@@ -58,6 +65,9 @@ References for implementation are the [S1 evidence](evidence/ecs-canary-deployme
 | AC-05 · Active fault with halt and human recovery | Repeat AC-03 with halt selected. Record the held traffic weights and both digests over ten minutes, promotion refusal and receipt of a page. Have the engineer explicitly authorize a linked recovery execution targeting the recorded known-good revision and digest while the halting alarm is still firing. Capture authorization and independently verify restored routing and both serving tasks. Record fault → detection, page, human action and fault → verified restoration. The disposable lane rehearses #140. Epic exit also requires actual admission, ledger and GitHub projections and independent deployment in the target topology. |
 | AC-06 · Competing writers | During an active release queue two newer admissions and an infra request. Recheck current admission when acquiring the lane. Prove the obsolete request cannot write and the active input stays pinned. Hold the same lock across steady-state read, sync of the deployed template, change deployment and terminal CloudFormation result. Induce a bounded infra failure and verify rollback preserves the serving digest. Try a prepared template plus native CloudFormation action under the same lock. If it cannot safely retain the lock or perform both updates, exercise the wrapper inside CodeBuild and record why. |
 | AC-07 · Interrupted writers | Stop the action after UpdateService, force an action timeout on a separate attempt and interrupt a watcher. Block admission while the old worker can still write. Observe build termination, ECS deployment, targets, digests and lock ownership before the engineer records manual clearance. Verify a subsequent authorized writer succeeds. TTL alone cannot release the lane. Record each variant separately. |
+
+<details>
+<summary>Live preparation, cost limits and cleanup</summary>
 
 ## Preflight, authority and spend
 
@@ -84,3 +94,5 @@ References for implementation are the [S1 evidence](evidence/ecs-canary-deployme
 **Offline verification (2026-11-22).** The initial admission test could not load the new adapter on the baseline. After implementation, `npm run ci` passed, including all 14 S2-specific tests and fixture synthesis of S2Delivery and S2Workload with no missing CDK context. Tests cover pinned input validation, concurrent healthy and faulty runs, refusal before registration/update, duplicate action claims, terminal routing and task identity, cross-account stage shape, the packaged worker over loopback, and the read-only snapshot tool with a fake CLI. No live case has an operator verdict yet.
 
 **After specialist review.** Three offline review rounds tightened worker KMS restrictions, bounded idle watcher lifetime, distinguished transient readiness reads from fatal errors and preserved runtime evidence before routing verification. Final repository CI passed, including 23 S2 tests and offline synthesis of both stacks. Cross-account access, real rollout timing and actual cost still require live observation.
+
+</details>

@@ -10,6 +10,16 @@ synth or deployment.
 
 New to the repository? Start with the [code and test reading guide](docs/architecture/code-reading-guide.md).
 
+## Next delivery work
+
+**Start with [#102](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/102).** Extract the cluster, networking, listeners and service discovery from the shared workload. The first review should show that the shared stack synthesizes independently and that the workload consumes its outputs.
+
+- Build the [per-service construct](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/103), then split the recommendation pair, reservation MCP and agent, web, and reservation API in that order. Finish the full six-service shape before the first approved deployment.
+- Use [CodePipeline V2 and CodeBuild](docs/plans/codepipeline-workload-release-spike.md) for releases. The [reusable pipeline](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/108) comes after the gate contract and remaining deployment checks. The first target is recommendation-service in development.
+
+<details>
+<summary>Current stacks and resource ownership</summary>
+
 ## Current Stacks
 
 The current CDK apps have separate lifecycle boundaries:
@@ -66,6 +76,8 @@ The agent and both MCP health checks use Python's standard-library HTTP client,
 matching their minimized production images, which no longer include `curl`.
 When adopting those images, synthesize and review a fresh workload assembly so
 the ECS health commands match the runtime.
+
+</details>
 
 ## Useful Commands
 
