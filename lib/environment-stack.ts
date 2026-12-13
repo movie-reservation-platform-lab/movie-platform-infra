@@ -6,8 +6,8 @@ import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import * as discovery from 'aws-cdk-lib/aws-servicediscovery';
 import type { Construct } from 'constructs';
 
-import type { EnvironmentConfig } from './config/platform-config';
-import { createEnvironmentResources, OfflineVpcStack } from './environment-resources';
+import { type EnvironmentConfig, WORKLOAD_AZ_COUNT } from './config/platform-config';
+import { createEnvironmentResources, environmentZones } from './environment-resources';
 
 interface SharedEnvironmentProps extends cdk.StackProps {
   readonly config: EnvironmentConfig;
@@ -18,7 +18,11 @@ function exportName(environment: EnvironmentConfig['environmentName'], key: stri
 }
 
 /** The listener remains usable even with no workloads attached. */
-export class SharedEnvironmentStack extends OfflineVpcStack {
+export class SharedEnvironmentStack extends cdk.Stack {
+  public override get availabilityZones(): string[] {
+    return environmentZones(this.region);
+  }
+
   constructor(scope: Construct, id: string, props: SharedEnvironmentProps) {
     super(scope, id, props);
     const { config } = props;
@@ -91,7 +95,7 @@ export function importEnvironment(
   const read = (key: string) => cdk.Fn.importValue(exportName(environment, key));
   const vpc = ec2.Vpc.fromVpcAttributes(scope, 'EnvironmentVpc', {
     vpcId: read('VpcId'),
-    availabilityZones: scope.availabilityZones,
+    availabilityZones: environmentZones(scope.region),
     isolatedSubnetIds: [read('WorkloadSubnet1Id'), read('WorkloadSubnet2Id')],
     isolatedSubnetRouteTableIds: [read('WorkloadRouteTable1Id'), read('WorkloadRouteTable2Id')],
     isolatedSubnetNames: ['workload'],
@@ -127,6 +131,8 @@ export function importEnvironment(
     listener,
     albSecurityGroup,
     endpointSecurityGroup,
+    taskSubnets: vpc.isolatedSubnets.slice(0, WORKLOAD_AZ_COUNT),
+    serviceConnectNamespaceArn: read('ServiceConnectNamespaceArn'),
     loadBalancerDnsName: read('LoadBalancerDnsName'),
   };
 }

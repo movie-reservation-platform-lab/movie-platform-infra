@@ -7,7 +7,7 @@ import {
   resolvePlatformConfig,
   resolveTopology,
 } from '../lib/config/platform-config';
-import { SharedEnvironmentStack } from '../lib/environment-stack';
+import { importEnvironment, SharedEnvironmentStack } from '../lib/environment-stack';
 import { MovieReservationWorkloadStack } from '../lib/infra-stack';
 
 const env = { account: '111111111111', region: 'eu-central-1' };
@@ -25,11 +25,14 @@ const imageInputs = Object.fromEntries(
   ]),
 );
 
-function sharedTemplate(environmentName: 'aws-demo' | 'development' = 'aws-demo'): Template {
+function sharedTemplate(
+  environment: 'aws-demo' | 'development' = 'aws-demo',
+  enableTempo = false,
+): Template {
   const app = new cdk.App();
   const stack = new SharedEnvironmentStack(app, 'Shared', {
     env,
-    config: { ...resolveEnvironmentConfig(context, env), environmentName },
+    config: resolveEnvironmentConfig({ ...context, environment, enableTempo }, env),
   });
   const result = app.synth();
   expect(result.manifest.missing ?? []).toEqual([]);
@@ -42,7 +45,6 @@ function workloadTemplate(enableTempo = false): Template {
     new MovieReservationWorkloadStack(new cdk.App(), 'Consumer', {
       env,
       platformConfig: resolvePlatformConfig({ ...context, ...imageInputs, enableTempo }, env),
-      useSharedEnvironment: true,
     }),
   );
 }
@@ -53,8 +55,10 @@ function exportNames(template: Template): string[] {
   );
 }
 
-test('the demo remains the default and an unknown topology fails closed', () => {
-  expect(resolveTopology(undefined)).toBe('demo');
+test('workload synthesis always uses the shared environment', () => {
+  expect(resolveTopology(undefined)).toBe('split');
+  expect(resolveTopology('environment')).toBe('environment');
+  expect(() => resolveTopology('demo')).toThrow('topology');
   expect(() => resolveTopology('splti')).toThrow('topology');
 });
 
@@ -81,6 +85,8 @@ test('one owner per resource, even when the stacks are synthesized in separate a
     workload.resourceCountIs(type, 1);
   }
   shared.resourceCountIs('AWS::EC2::NatGateway', 0);
+  shared.resourceCountIs('AWS::EC2::SecurityGroupIngress', 1);
+  workload.resourceCountIs('AWS::EC2::SecurityGroupIngress', 2);
   shared.resourceCountIs('AWS::EC2::Subnet', 4);
   shared.resourceCountIs('AWS::EC2::VPCEndpoint', 9);
   workload.resourceCountIs('AWS::EC2::VPCEndpoint', 0);
@@ -148,14 +154,19 @@ test('web forwarding, private tasks and endpoint access use the matching exports
   );
   const [service] = Object.values(workload.findResources('AWS::ECS::Service'));
   expect(service.DependsOn).toContain(routeId);
+  const [taskGroup] = service.Properties.NetworkConfiguration.AwsvpcConfiguration.SecurityGroups;
+  expect(taskGroup).toEqual({ 'Fn::GetAtt': [expect.any(String), 'GroupId'] });
 
   workload.hasResourceProperties('AWS::EC2::SecurityGroupIngress', {
     GroupId: fromShared('EndpointSecurityGroupId'),
     FromPort: 443,
     ToPort: 443,
-    SourceSecurityGroupId: Match.anyValue(),
+    SourceSecurityGroupId: taskGroup,
+    IpProtocol: 'tcp',
   });
   workload.hasResourceProperties('AWS::EC2::SecurityGroupIngress', {
+    GroupId: taskGroup,
+    IpProtocol: 'tcp',
     SourceSecurityGroupId: fromShared('AlbSecurityGroupId'),
     FromPort: 8088,
     ToPort: 8088,
@@ -197,9 +208,23 @@ test('each environment has distinct names and its health composite tracks both A
     if (name === 'development') {
       expect(rendered).not.toContain('MoviePlatformAwsDemo:');
     }
-    for (const exported of exportNames(shared)) {
-      expect(exported.startsWith(`MoviePlatform:${name}:`)).toBe(true);
-    }
+    const keys = [
+      'VpcId',
+      'WorkloadSubnet1Id',
+      'WorkloadSubnet2Id',
+      'WorkloadRouteTable1Id',
+      'WorkloadRouteTable2Id',
+      'EndpointSecurityGroupId',
+      'AlbSecurityGroupId',
+      'ClusterName',
+      'HttpListenerArn',
+      'LoadBalancerDnsName',
+      'ServiceConnectNamespaceArn',
+      'EnvironmentHealthAlarmName',
+    ];
+    expect(exportNames(shared).sort()).toEqual(
+      keys.map((key) => `MoviePlatform:${name}:${key}`).sort(),
+    );
     shared.hasResourceProperties('AWS::ECS::Cluster', {
       ClusterName: `movie-reservation-platform-${name}`,
     });
@@ -228,3 +253,92 @@ test('each environment has distinct names and its health composite tracks both A
     }
   }
 });
+
+test.each(['', 'prod', 'Development', 1, null])('rejects invalid environment %p', (environment) => {
+  expect(() => resolveEnvironmentConfig({ ...context, environment }, env)).toThrow('environment');
+});
+
+test('development cannot silently synthesize the demo workload', () => {
+  expect(() =>
+    resolvePlatformConfig({ ...context, ...imageInputs, environment: 'development' }, env),
+  ).toThrow('synth:environment');
+});
+
+test('optional development endpoints use only development foundations and tags', () => {
+  const template = sharedTemplate('development', true);
+  const json = JSON.stringify(template.toJSON());
+  expect(json).toContain('MoviePlatformDevelopment:GrafanaDataAccessRoleArn');
+  expect(json).not.toContain('MoviePlatformAwsDemo:');
+  expect(json).not.toContain('movie-platform-demo');
+  expect(json).not.toContain('aws-demo');
+  template.hasResourceProperties('AWS::EC2::VPC', {
+    Tags: Match.arrayWith([{ Key: 'Environment', Value: 'development' }]),
+  });
+});
+
+test('only the first isolated subnet has the S3 route and interface endpoints', () => {
+  const shared = sharedTemplate();
+  const outputs = shared.toJSON().Outputs;
+  for (const index of [1, 2]) {
+    shared.hasResourceProperties('AWS::EC2::SubnetRouteTableAssociation', {
+      SubnetId: outputs[`WorkloadSubnet${index}Id`].Value,
+      RouteTableId: outputs[`WorkloadRouteTable${index}Id`].Value,
+    });
+  }
+  expect(outputs.WorkloadSubnet1Id.Value).not.toEqual(outputs.WorkloadSubnet2Id.Value);
+  expect(outputs.WorkloadRouteTable1Id.Value).not.toEqual(outputs.WorkloadRouteTable2Id.Value);
+  shared.hasResourceProperties('AWS::EC2::VPCEndpoint', {
+    VpcEndpointType: 'Gateway',
+    ServiceName: Match.anyValue(),
+    RouteTableIds: [outputs.WorkloadRouteTable1Id.Value],
+  });
+  const endpoints = Object.values(shared.findResources('AWS::EC2::VPCEndpoint'));
+  const gateway = endpoints.find((e) => e.Properties.VpcEndpointType === 'Gateway');
+  expect(JSON.stringify(gateway?.Properties.ServiceName)).toContain('.s3');
+  for (const { Properties } of endpoints.filter(
+    (e) => e.Properties.VpcEndpointType === 'Interface',
+  )) {
+    expect(Properties.SubnetIds).toEqual([outputs.WorkloadSubnet1Id.Value]);
+    expect(Properties.SecurityGroupIds).toEqual([outputs.EndpointSecurityGroupId.Value]);
+  }
+});
+
+test.each(['aws-demo', 'development'] as const)(
+  'an independent internal API consumes %s without a web route',
+  (name) => {
+    const app = new cdk.App({ context: {} });
+    const consumer = new cdk.Stack(app, 'InternalApi', { env });
+    const bindings = importEnvironment(consumer, name);
+    expect(bindings).toHaveProperty('serviceConnectNamespaceArn');
+    expect(bindings.taskSubnets).toHaveLength(1);
+    new cdk.CfnOutput(consumer, 'ClusterName', {
+      value: bindings.cluster.clusterName,
+    });
+    new cdk.CfnOutput(consumer, 'WorkloadSubnet1Id', {
+      value: bindings.taskSubnets[0].subnetId,
+    });
+    new cdk.CfnOutput(consumer, 'ServiceConnectNamespaceArn', {
+      value: bindings.serviceConnectNamespaceArn,
+    });
+
+    const assembly = app.synth();
+    expect(assembly.manifest.missing ?? []).toEqual([]);
+    expect(assembly.stacks).toHaveLength(1);
+    const template = Template.fromStack(consumer);
+    const published = exportNames(sharedTemplate(name));
+    for (const key of ['ClusterName', 'WorkloadSubnet1Id', 'ServiceConnectNamespaceArn']) {
+      const expected = `MoviePlatform:${name}:${key}`;
+      expect(published).toContain(expected);
+      template.hasOutput(key, { Value: { 'Fn::ImportValue': expected } });
+    }
+    for (const type of [
+      'AWS::EC2::VPC',
+      'AWS::ECS::Cluster',
+      'AWS::EC2::SecurityGroupIngress',
+      'AWS::ElasticLoadBalancingV2::ListenerRule',
+      'AWS::ElasticLoadBalancingV2::TargetGroup',
+    ]) {
+      template.resourceCountIs(type, 0);
+    }
+  },
+);

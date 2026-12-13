@@ -3,7 +3,6 @@ import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import * as iam from 'aws-cdk-lib/aws-iam';
-import type { Construct } from 'constructs';
 
 import type { EnvironmentConfig } from './config/platform-config';
 import { importFoundationOutput } from './stack-bindings';
@@ -12,24 +11,13 @@ export const AMP_REMOTE_WRITE_ACTIONS = ['aps:RemoteWrite'];
 const STS_IDENTITY_ACTIONS = ['sts:GetCallerIdentity'];
 export const XRAY_WRITE_ACTIONS = ['xray:PutTraceSegments', 'xray:PutTelemetryRecords'];
 
-/** Use CloudFormation AZ selection even when the CDK account context is empty. */
-export abstract class OfflineVpcStack extends cdk.Stack {
-  // CDK's Vpc validates even explicitly supplied AZs against stack.availabilityZones.
-  // Override that lookup too: CloudFormation selects two real account AZs at deploy.
-  public override get availabilityZones(): string[] {
-    return [
-      cdk.Fn.select(0, cdk.Fn.getAzs(this.region)),
-      cdk.Fn.select(1, cdk.Fn.getAzs(this.region)),
-    ];
-  }
+/** Producer and consumers must agree on the order of the two exported subnets,
+ * even when a consumer has no cached account AZs or knows about more zones. */
+export function environmentZones(region: string): string[] {
+  return [cdk.Fn.select(0, cdk.Fn.getAzs(region)), cdk.Fn.select(1, cdk.Fn.getAzs(region))];
 }
 
-/** Build in the owning stack's scope so the existing demo retains its logical IDs. */
 export function createEnvironmentResources(scope: cdk.Stack, platformConfig: EnvironmentConfig) {
-  const tagServiceResource = (resource: Construct) => {
-    cdk.Tags.of(resource).add('Service', platformConfig.serviceName);
-  };
-
   const vpc = new ec2.Vpc(scope, 'Vpc', {
     vpcName: `${platformConfig.environmentName}-vpc`,
     maxAzs: platformConfig.vpcMaxAzs,
@@ -64,15 +52,13 @@ export function createEnvironmentResources(scope: cdk.Stack, platformConfig: Env
 
   const albSecurityGroup = new ec2.SecurityGroup(scope, 'AlbSecurityGroup', {
     vpc,
-    description: 'Allows restricted HTTP ingress to the public demo ALB',
+    description: 'Allows restricted HTTP ingress to the public ALB',
   });
-
-  tagServiceResource(albSecurityGroup);
 
   albSecurityGroup.addIngressRule(
     ec2.Peer.prefixList(platformConfig.allowedIngressPrefixListId),
     ec2.Port.tcp(80),
-    'Demo HTTP access restricted by customer-managed prefix list',
+    'HTTP access restricted by customer-managed prefix list',
   );
 
   const endpointSecurityGroup = new ec2.SecurityGroup(scope, 'EndpointSecurityGroup', {
@@ -99,7 +85,6 @@ export function createEnvironmentResources(scope: cdk.Stack, platformConfig: Env
     },
   });
 
-  tagServiceResource(loadBalancer);
   loadBalancer.setAttribute('access_logs.s3.enabled', 'true');
 
   loadBalancer.setAttribute(
@@ -123,7 +108,6 @@ export function createEnvironmentResources(scope: cdk.Stack, platformConfig: Env
     albSecurityGroup,
     listener,
     loadBalancer,
-    loadBalancerDnsName: loadBalancer.loadBalancerDnsName,
   };
 }
 

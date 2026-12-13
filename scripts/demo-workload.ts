@@ -147,6 +147,7 @@ export function prepareWorkloadSynth(
 
   const args = [
     'synth',
+    'SharedEnvironmentStack',
     'MovieReservationWorkloadStack',
     '--no-lookups',
     '--quiet',

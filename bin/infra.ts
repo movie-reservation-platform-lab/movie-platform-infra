@@ -17,6 +17,7 @@ const deploymentTarget = {
 
 const topology = resolveTopology(app.node.tryGetContext('topology'));
 const context = {
+  environment: app.node.tryGetContext('environment'),
   allowedIngressPrefixListId: app.node.tryGetContext('allowedIngressPrefixListId'),
   applicationImageReference: app.node.tryGetContext('applicationImageReference'),
   applicationServiceVersion: app.node.tryGetContext('applicationServiceVersion'),
@@ -44,22 +45,15 @@ const context = {
 const platformConfig =
   topology === 'environment' ? undefined : resolvePlatformConfig(context, deploymentTarget);
 
-const environment =
-  topology === 'demo'
-    ? undefined
-    : new SharedEnvironmentStack(app, 'SharedEnvironmentStack', {
-        env: deploymentTarget,
-        config: platformConfig ?? resolveEnvironmentConfig(context, deploymentTarget),
-      });
+const environment = new SharedEnvironmentStack(app, 'SharedEnvironmentStack', {
+  env: deploymentTarget,
+  config: platformConfig ?? resolveEnvironmentConfig(context, deploymentTarget),
+});
 
 if (platformConfig) {
   const workload = new MovieReservationWorkloadStack(app, 'MovieReservationWorkloadStack', {
     env: deploymentTarget,
     platformConfig,
-    useSharedEnvironment: environment !== undefined,
   });
-
-  if (environment) {
-    workload.addStackDependency(environment);
-  }
+  workload.addStackDependency(environment);
 }

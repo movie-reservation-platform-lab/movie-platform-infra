@@ -13,12 +13,7 @@ import { Construct } from 'constructs';
 import { resolveApplicationImage } from './application-image';
 import { AuditGapAlarms } from './audit-gap-alarms';
 import type { PlatformConfig } from './config/platform-config';
-import {
-  AMP_REMOTE_WRITE_ACTIONS,
-  XRAY_WRITE_ACTIONS,
-  createEnvironmentResources,
-  OfflineVpcStack,
-} from './environment-resources';
+import { AMP_REMOTE_WRITE_ACTIONS, XRAY_WRITE_ACTIONS } from './environment-resources';
 import { importEnvironment } from './environment-stack';
 import { PrivateTempo } from './private-tempo';
 import { importFoundationOutput } from './stack-bindings';
@@ -38,12 +33,10 @@ const APPLICATION_COMPONENTS = [
 export interface MovieReservationWorkloadStackProps extends cdk.StackProps {
   /** Validated platform settings resolved once at the CDK application boundary. */
   readonly platformConfig: PlatformConfig;
-  /** Split synth imports the environment. The demo retains its single-stack lifecycle. */
-  readonly useSharedEnvironment?: boolean;
 }
 
-/** ECS, networking and task-local telemetry. Audit/observability are imported foundations. */
-export class MovieReservationWorkloadStack extends OfflineVpcStack {
+/** ECS, web routing and task-local telemetry on the shared environment. */
+export class MovieReservationWorkloadStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: MovieReservationWorkloadStackProps) {
     super(scope, id, props);
 
@@ -57,13 +50,18 @@ export class MovieReservationWorkloadStack extends OfflineVpcStack {
       cdk.Tags.of(resource).add('Service', platformConfig.serviceName);
     };
 
-    const { vpc, cluster, endpointSecurityGroup, albSecurityGroup, listener, loadBalancerDnsName } =
-      props.useSharedEnvironment
-        ? importEnvironment(this, platformConfig.environmentName)
-        : createEnvironmentResources(this, platformConfig);
+    const {
+      vpc,
+      cluster,
+      endpointSecurityGroup,
+      albSecurityGroup,
+      listener,
+      loadBalancerDnsName,
+      taskSubnets,
+    } = importEnvironment(this, platformConfig.environmentName);
 
     const workloadSubnetSelection = {
-      subnets: vpc.isolatedSubnets.slice(0, platformConfig.workloadAzCount),
+      subnets: taskSubnets,
     };
 
     const serviceSecurityGroup = new ec2.SecurityGroup(this, 'ServiceSecurityGroup', {
@@ -627,17 +625,16 @@ export class MovieReservationWorkloadStack extends OfflineVpcStack {
       deregistrationDelay: cdk.Duration.seconds(30),
     };
 
-    if (props.useSharedEnvironment) {
-      // The rule and target group must disappear with web. Reserve earlier priorities for specific paths.
-      const group = new elbv2.ApplicationTargetGroup(this, 'WebTargets', { vpc, ...webTargets });
-      listener.addTargetGroups('WebRoute', {
-        priority: 50000,
-        conditions: [elbv2.ListenerCondition.pathPatterns(['/*'])],
-        targetGroups: [group],
-      });
-    } else {
-      listener.addTargets('EcsTargets', webTargets);
-    }
+    // The catch-all leaves higher-priority paths for other services.
+    const group = new elbv2.ApplicationTargetGroup(this, 'WebTargets', {
+      vpc,
+      ...webTargets,
+    });
+    listener.addTargetGroups('WebRoute', {
+      priority: 50000,
+      conditions: [elbv2.ListenerCondition.pathPatterns(['/*'])],
+      targetGroups: [group],
+    });
 
     const auditGapAlarms = new AuditGapAlarms(this, 'AuditGapAlarms', {
       applicationMetricsNamespace: cloudWatchApplicationMetricsNamespace,
