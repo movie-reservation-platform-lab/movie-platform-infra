@@ -8,7 +8,16 @@ assignees: ''
 
 ## Goal
 
-What should change, and what outcome should be true when this is done?
+Describe one observable outcome in a sentence.
+
+**Start here** — Give the first action and name any blocker. Flag live approval here when needed.
+
+## Acceptance Criteria
+
+- TODO
+
+<details>
+<summary>Scope and background</summary>
 
 ## Context
 
@@ -22,6 +31,11 @@ or external issue that gives the reviewer enough background.
 ## Non-goals
 
 - TODO
+
+</details>
+
+<details>
+<summary>Ownership and impact</summary>
 
 ## Ownership / Learning Mode
 
@@ -38,9 +52,10 @@ mode? If hybrid teaching applies, name the engineer-owned slice.
 
 Notes:
 
-## Acceptance Criteria
+</details>
 
-- TODO
+<details>
+<summary>Verification and evidence</summary>
 
 ## Verification
 
@@ -48,6 +63,8 @@ What commands, tests, synths, manual checks, or evidence should prove this is
 ready for review?
 
 - TODO
+
+</details>
 
 ## Links
 

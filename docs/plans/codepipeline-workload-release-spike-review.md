@@ -1,6 +1,6 @@
 # S2 workload release plan review
 
-[Plan](codepipeline-workload-release-spike.md) · [Engine comparison](../../../docs/release-engine-decision.md) · [Harness baseline](../../../movie-platform-environments/docs/plans/evidence/harness-trial-results.md)
+[Plan](codepipeline-workload-release-spike.md) · [S2 issue](https://github.com/movie-reservation-platform-lab/movie-platform-infra/issues/101) · [Runbook](../operations/codepipeline-workload-release-spike.md)
 
 Review status: complete
 
