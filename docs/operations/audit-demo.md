@@ -1,10 +1,13 @@
 # Deploy, demonstrate and remove the audit demo
 
-This runbook is for an operator, not unattended agent execution. The code was
-validated locally; no AWS deployment was performed for this PR. Start with a
-fresh environment. The previous single-stack demo has already been torn down.
-The [architecture](../architecture/audit-and-observability.md) explains the event
-path, ownership and delivery limits.
+> **Historical workload procedure.** New demo deployments are paused because
+> the local tool requires a single workload stack. Use the [offline checks](../../README.md#shared-environment).
+> Only use the cleanup steps with matching saved assemblies and approval.
+> The shared ALB and endpoints survive workload deletion. See the
+> [conditions for resuming deployment](README.md#workload-deployment-status).
+
+See [audit and observability](../architecture/audit-and-observability.md) for the event
+path and delivery limits. For current ownership see the [shared environment](../../README.md#shared-environment).
 
 ## 1. Prepare access, images and local tools
 
@@ -112,6 +115,8 @@ cleanup section. CloudTrail captures this Region's write-management events;
 check existing trails first because duplicate copies can add charges.
 
 ## 4. Deploy the six exact application versions
+
+> Historical assemblies only. [New workload deployments are paused](README.md#workload-deployment-status).
 
 The workload now needs the exact central bus ARN exported by the separately
 deployed `AuditAccountIngestionStack`. Carry its `AuditEventBusArn` output in the
@@ -288,6 +293,8 @@ provided this action during diagnosis, remove that temporary policy only after
 the CDK-owned policy is confirmed to contain the grant, and retest health.
 
 ## 6. Stop spending: drain and destroy in order
+
+> Historical assemblies only. [New workload deployments are paused](README.md#workload-deployment-status).
 
 Record stack outputs and resources before deleting anything. These files
 contain resource identifiers, not secret values:

@@ -1,4 +1,5 @@
 import * as cdk from 'aws-cdk-lib';
+import type { EnvironmentConfig } from './config/platform-config';
 
 export const PLATFORM_NAME = 'movie-reservation-platform';
 
@@ -15,9 +16,18 @@ export const COMPONENTS = [
   'recommendation-service',
 ] as const;
 
-/** Explicit one-way foundation contract. Workload never grants back into foundations. */
-export const importFoundationOutput = (name: string): string =>
-  cdk.Fn.importValue(`${EXPORT_PREFIX}:${name}`);
+const foundationPrefixes = {
+  'aws-demo': EXPORT_PREFIX,
+  development: 'MoviePlatformDevelopment',
+} satisfies Record<EnvironmentConfig['environmentName'], string>;
+
+/** A missing development foundation must never fall back to the demo archive or workspace. */
+export function importFoundationOutput(
+  name: string,
+  environment: EnvironmentConfig['environmentName'] = ENVIRONMENT_NAME,
+): string {
+  return cdk.Fn.importValue(`${foundationPrefixes[environment]}:${name}`);
+}
 
 export function foundationOutput(stack: cdk.Stack, name: string, value: string): void {
   new cdk.CfnOutput(stack, name, { value, exportName: `${EXPORT_PREFIX}:${name}` });

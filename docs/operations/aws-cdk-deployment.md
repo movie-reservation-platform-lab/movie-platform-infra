@@ -1,13 +1,14 @@
 # AWS CDK Deployment Runbook
 
-For the current three-stack implementation use the
-[audit demo deployment/cleanup runbook](audit-demo.md). This older page explains
-CDK and account prerequisites but its single-stack commands and observability
-ownership no longer describe current deployment.
+> **Historical workload procedure.** New demo deployments are paused because
+> the local tool requires a single workload stack. Use the [offline checks](../../README.md#shared-environment).
+> Only use the cleanup steps with matching saved assemblies and approval.
+> The shared ALB and endpoints survive workload deletion. See the
+> [conditions for resuming deployment](README.md#workload-deployment-status).
 
-This runbook deploys the disposable `MovieReservationWorkloadStack` from a
-developer workstation into an AWS account, verifies the infrastructure
-contract, and removes the deployed workload resources afterward.
+This earlier procedure deployed the disposable `MovieReservationWorkloadStack` from a
+developer workstation into an AWS account, verified the infrastructure
+contract and removed the deployed workload resources afterward.
 
 Complete the
 [standalone-account access bootstrap](./standalone-account-access-bootstrap.md)
@@ -230,6 +231,8 @@ source during CDK deployment.
 
 ## Bootstrap, Diff, And Deploy
 
+> Historical assemblies only. [New workload deployments are paused](README.md#workload-deployment-status).
+
 Pass the account preflight immediately before bootstrapping:
 
 ```bash
@@ -288,16 +291,12 @@ Managed metrics smoke requires `awscurl` for SigV4-signed AMP queries.
 
 ## Teardown
 
-Destroy the stack with the same context boundary:
+> Historical assemblies only. [New workload deployments are paused](README.md#workload-deployment-status).
 
-```bash
-npm run preflight:aws
-
-npm run cdk -- destroy MovieReservationWorkloadStack \
-  -c allowedIngressPrefixListId="$ALLOWED_INGRESS_PREFIX_LIST_ID" \
-  -c applicationImageReference="$APPLICATION_IMAGE_REFERENCE" \
-  -c applicationServiceVersion="$APPLICATION_SERVICE_VERSION"
-```
+Run `npm run preflight:aws` and verify the account, Region and stack against
+the original run record. For approved cleanup, use the saved assembly with
+`cdk --app` as in the [historical example](audit-demo.md#6-stop-spending-drain-and-destroy-in-order).
+Stop if the matching assembly is missing. Do not synthesize from this checkout.
 
 Confirm that the CloudFormation stack, ALB, ECS service/tasks, AMP workspace,
 Grafana workspace, Grafana role, VPC endpoints, and log groups are gone.

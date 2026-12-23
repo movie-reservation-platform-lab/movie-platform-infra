@@ -9,11 +9,11 @@ import * as discovery from 'aws-cdk-lib/aws-servicediscovery';
 import { Construct } from 'constructs';
 
 interface PrivateTempoProps {
-  readonly vpc: ec2.Vpc;
-  readonly cluster: ecs.Cluster;
+  readonly vpc: ec2.IVpc;
+  readonly cluster: ecs.ICluster;
   readonly workloadSubnets: ec2.SubnetSelection;
   readonly applicationSecurityGroup: ec2.SecurityGroup;
-  readonly endpointSecurityGroup: ec2.SecurityGroup;
+  readonly endpointSecurityGroup: ec2.ISecurityGroup;
   readonly repositoryRoot: string;
   readonly ampWorkspaceArn: string;
   readonly ampRemoteWriteEndpoint: string;

@@ -42,8 +42,9 @@ const options = {
 test('prepares only offline synth with the exact selected six-image composition', () => {
   const invocation = prepareWorkloadSynth(release(), options, {});
 
-  expect(invocation.args.slice(0, 3)).toEqual([
+  expect(invocation.args.slice(0, 4)).toEqual([
     'synth',
+    'SharedEnvironmentStack',
     'MovieReservationWorkloadStack',
     '--no-lookups',
   ]);

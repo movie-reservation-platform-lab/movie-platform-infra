@@ -5,10 +5,12 @@
 .agents/skills/aws-cdk-iac
 .agents/skills/cdk-infra-testing
 .agents/skills/clean-architecture
+.agents/skills/code-readability
 .agents/skills/codebase-research
 .agents/skills/external-research
 .agents/skills/hybrid-teaching-mode
 .agents/skills/learn-by-doing
+.agents/skills/mermaid-diagrams
 .agents/skills/model-routing
 .agents/skills/plan-execution
 .agents/skills/plan-sweep
@@ -16,6 +18,9 @@
 .agents/skills/pr-walkthrough
 .agents/skills/principal-engineer-planner
 .agents/skills/programming-kb
+.agents/skills/readable-writing
+.agents/skills/skill-feedback
+.agents/skills/tech-docs
 .agents/skills/typescript
 .agents/skills/typescript-style
 .agents/skills/vitest-testing
@@ -32,10 +37,12 @@
 .claude/skills/aws-cdk-iac
 .claude/skills/cdk-infra-testing
 .claude/skills/clean-architecture
+.claude/skills/code-readability
 .claude/skills/codebase-research
 .claude/skills/external-research
 .claude/skills/hybrid-teaching-mode
 .claude/skills/learn-by-doing
+.claude/skills/mermaid-diagrams
 .claude/skills/model-routing
 .claude/skills/plan-execution
 .claude/skills/plan-sweep
@@ -43,6 +50,9 @@
 .claude/skills/pr-walkthrough
 .claude/skills/principal-engineer-planner
 .claude/skills/programming-kb
+.claude/skills/readable-writing
+.claude/skills/skill-feedback
+.claude/skills/tech-docs
 .claude/skills/typescript
 .claude/skills/typescript-style
 .claude/skills/vitest-testing

@@ -207,6 +207,9 @@ jobs:
       - name: Run workload offline synth contract
         run: npm run synth:ecr-contract
 
+      - name: Check both shared environments without application images
+        run: npm run validate:environment
+
       - name: Run artifact-foundation offline synth contract
         run: npm run synth:artifact-foundation
 
